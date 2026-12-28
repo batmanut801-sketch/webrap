@@ -160,14 +160,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "ERROR: no .app found after build."
+            exit 1
+          fi
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
           cp WebRap-unsigned.ipa WebRap.ipa
           zip -q -j WebRap-unsigned.ipa.zip WebRap-unsigned.ipa
-          LAST=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -n 's/^build-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
-          NEXT=$(( ${LAST:-0} + 1 ))
-          TAG="build-$NEXT"
+          TAG="$VERSION"
+          TITLE="WebRap ${VERSION} (${BUILD}) (unsigned IPA)"
+          NOTES="Unsigned arm64 iOS build of WebRap, version ${VERSION} (build ${BUILD}). Download WebRap.ipa and sign it with your own signer before installing."
           echo "Publishing release $TAG"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" WebRap.ipa WebRap-unsigned.ipa.zip --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" WebRap.ipa WebRap-unsigned.ipa.zip --target "$GITHUB_SHA" --title "$TAG" --notes "WebRap $TAG"
+            gh release create "$TAG" WebRap.ipa WebRap-unsigned.ipa.zip --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
           fi
