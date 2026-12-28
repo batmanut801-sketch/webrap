@@ -39,11 +39,6 @@ jobs:
 
       - name: Apply app fixes
         run: |
-          if [ -f overrides.b64 ]; then
-            echo "Applying fixes from overrides.b64"
-            file overrides.b64
-            tar xzf overrides.b64 -C AppSource --strip-components=1
-          fi
           if [ -d fixes ]; then
             echo "Applying fixes from fixes/"
             cp -R fixes/. AppSource/
